@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ISPP-KBAT — v3.3.4 Auto Import & Auto Rumusan</title>
+<style>
+:root{
+--bg:#f7f9fc;--card:#fff;--ink:#0b1b2b;--muted:#6b7280;--line:#e6eef8;--accent:#2563eb;
+--good:#10b981;--warn:#f59e0b;--bad:#ef4444;--ok:#3b82f6;
+}
+*{box-sizing:border-box} body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;color:var(--ink);background:var(--bg)}
+.container{max-width:1100px;margin:auto;padding:18px}
+h1{margin:4px 0 12px 0;font-size:22px}
+small.muted{color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;box-shadow:0 8px 20px rgba(30,60,90,.06)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+label{display:flex;flex-direction:column;font-size:13px;gap:6px;min-width:200px;flex:1}
+input,select,textarea,button{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+textarea{min-height:84px}
+button{cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.ghost{background:transparent}
+.kpi{display:grid;grid-template-columns:repeat(4,minmax(170px,1fr));gap:10px}
+.kbox{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff}
+.kbox h3{margin:0 0 6px 0;font-size:13px;color:var(--muted)}
+.kbig{font-size:28px;font-weight:700}
+.badge{display:inline-block;padding:4px 8px;border-radius:999px;font-size:12px;border:1px solid var(--line)}
+.good{color:var(--good);border-color:var(--good)} .ok{color:var(--ok);border-color:var(--ok)}
+.warn{color:var(--warn);border-color:var(--warn)} .bad{color:var(--bad);border-color:var(--bad)}
+hr.sep{border:0;border-top:1px dashed var(--line);margin:12px 0}
+table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left}
+thead th{position:sticky;top:0;background:#f3f6ff;z-index:1}
+.small{font-size:12px;color:var(--muted)}
+.details{border:1px dashed var(--line);border-radius:10px;padding:10px;margin-top:8px;background:#fafcff}
+.hidden{display:none}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media(max-width:900px){.kpi{grid-template-columns:repeat(2,1fr)} .grid4{grid-template-columns:repeat(2,1fr)} .grid3{grid-template-columns:1fr} .grid2{grid-template-columns:1fr}}
+/* print */
+@media print{
+.no-print{display:none!important}
+body{background:#fff}
+.container{max-width:none;padding:0}
+.card{box-shadow:none;border:0;border-radius:0;margin:0;padding:0}
+.print-only{display:block}
+}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>ISPP-KBAT <small class="muted">— v3.3.4 Auto Import & Auto Rumusan</small></h1>
+
+<section class="card no-print">
+<div class="row">
+<label>Import CSV (eksport v3.2)
+<input type="file" id="csvFile" accept=".csv">
+<small class="muted">Fail eksport dari ISPP-KBAT v3.2 (Guru/Murid). Sistem auto-kesan tajuk lajur & delimiter.</small>
+</label>
+<label>Pilih Guru (daripada CSV)
+<select id="guruSel"><option value="">— Import CSV dahulu —</option></select>
+</label>
+<label>Mod
+<select id="modeSel">
+<option value="GURU">GURU (maks 50)</option>
+<option value="MURID">MURID (maks 70)</option>
+</select>
+</label>
+</div>
+<div class="row">
+<button id="btnExport" class="ghost">Eksport Ringkasan CSV</button>
+<button id="btnPrint" class="primary">Cetak / PDF</button>
+<span id="importInfo" class="small"></span>
+</div>
+
+<details class="details">
+<summary><strong>Pemetaan Lajur (Manual, jika tajuk CSV berbeza)</strong></summary>
+<div class="grid4" id="mapBasic">
+<!-- dropdown pemetaan asas akan diisi JS -->
+</div>
+<div class="grid3" id="mapDomain">
+<!-- domain / item -->
+</div>
+<div class="row" style="margin-top:6px">
+<button id="btnUseMap" class="ghost">Guna Peta</button>
+<span class="small">Sistem akan cuba auto-kesan dahulu; gunakan peta manual jika perlu.</span>
+</div>
+</details>
+</section>
+
+<!-- KPI -->
+<section class="card">
+<div class="kpi">
+<div class="kbox"><h3>Jumlah Skor</h3><div id="kJumlah" class="kbig">0</div><div class="small" id="kMod">Mod: —</div></div>
+<div class="kbox"><h3>Skor Maksimum</h3><div id="kMaks" class="kbig">—</div><div class="small">Auto ikut mod</div></div>
+<div class="kbox"><h3>Peratus</h3><div id="kPeratus" class="kbig">0%</div><span id="kBadge" class="badge bad">Tidak memenuhi minimum</span></div>
+<div class="kbox"><h3>Guru dipilih</h3><div id="kGuru" style="font-weight:700">—</div><div id="kSek" class="small">—</div></div>
+</div>
+</section>
+
+<!-- A-D -->
+<section class="card">
+<h3>Maklumat (Bahagian A–D)</h3>
+<div class="grid3">
+<label>Nama Pemantau<input id="A_pemantau" placeholder="cth: Amanina"></label>
+<label>Jawatan<input id="A_jawatan" placeholder="cth: PK HEM"></label>
+<label>Tarikh<input id="A_tarikh" type="date"></label>
+
+<label>Nama Sekolah<input id="B_sekolah" placeholder="Nama sekolah.."></label>
+<label>Alamat Sekolah<input id="B_alamat" placeholder="Alamat sekolah.."></label>
+<label>No. Tel Sekolah<input id="B_tel" placeholder="telefon.."></label>
+
+<label>E-mel Sekolah<input id="B_emel" placeholder="emel@moe.edu.my"></label>
+<label>Kod Sekolah<input id="B_kod" placeholder="Kod.."></label>
+<label>PPD<input id="B_ppd" placeholder="PPD.."></label>
+
+<label>Jenis Sekolah<input id="B_jenis" placeholder="SK / SJK / SMK.."></label>
+<label>Gred Sekolah<input id="B_gred" placeholder="A / B / C"></label>
+<label>Lokasi<input id="B_lokasi" placeholder="Bandar / Luar Bandar / Pedalaman"></label>
+
+<label>Nama Guru Dicerap
+<select id="C_guru"><option value="">— pilih daripada CSV —</option></select>
+</label>
+<label>E-mel Guru<input id="C_emel" placeholder="emel guru.."></label>
+<label>No. Tel Guru<input id="C_tel" placeholder="telefon.."></label>
+
+<label>Opsyen<input id="C_opsyen" placeholder="Opsyen.."></label>
+<label>Pengalaman Mengajar (tahun)<input id="C_exp" placeholder="cth: 10"></label>
+<label>Pengalaman Mengajar Mata Pelajaran (tahun)<input id="C_expSub" placeholder="cth: 8"></label>
+
+<label>Mata Pelajaran Dicerap<input id="D_subjek" placeholder="cth: Sains Tahun 4"></label>
+<label>Tahun/Tingkatan<input id="D_tahun" placeholder="cth: 4 Melur"></label>
+<label>Tajuk/Topik<input id="D_tajuk" placeholder="tajuk PdP.."></label>
+
+<label>Bil Murid (L)<input id="D_ml" type="number" min="0" value="0"></label>
+<label>Bil Murid (P)<input id="D_mp" type="number" min="0" value="0"></label>
+<label>Masa PdP<input id="D_masa" placeholder="cth: 8:00–9:00"></label>
+</div>
+</section>
+
+<!-- Domain table -->
+<section class="card">
+<h3>Bahagian E — Skor Domain</h3>
+<table>
+<thead><tr><th>Domain</th><th>Skor</th><th>Maks</th><th>% Domain</th></tr></thead>
+<tbody id="domBody">
+<tr><td>Perancangan</td><td id="d1s">0</td><td id="d1m">—</td><td id="d1p">0%</td></tr>
+<tr><td>Pelaksanaan</td><td id="d2s">0</td><td id="d2m">—</td><td id="d2p">0%</td></tr>
+<tr><td>Refleksi</td><td id="d3s">0</td><td id="d3m">—</td><td id="d3p">0%</td></tr>
+<tr><th>Jumlah</th><th id="sumS">0</th><th id="sumM">—</th><th id="sumP">0%</th></tr>
+</tbody>
+</table>
+<div class="small">Rubrik: ≤40 tidak memenuhi • 41–50 minimum • 51–60 sederhana • 61–80 baik • 81–100 cemerlang.</div>
+</section>
+
+<!-- F & G -->
+<section class="card">
+<h3>Bahagian F — Refleksi (temu bual guru)</h3>
+<div class="grid2">
+<label>1) Pandangan guru tentang PdP KBAT
+<textarea id="F1"></textarea>
+</label>
+<label>2) Penambahbaikan terhadap PdP KBAT
+<textarea id="F2"></textarea>
+</label>
+</div>
+</section>
+
+<section class="card">
+<h3>Bahagian G — Rumusan Keseluruhan Pemantau</h3>
+<label>Rumusan
+<textarea id="G_rumusan"></textarea>
+</label>
+<div class="grid2">
+<label>Tandatangan Pemantau (nama ringkas)<input id="G_ttd" placeholder="cth: Amanina"></label>
+<label>Tarikh Rumusan<input id="G_tarikh" type="date"></label>
+</div>
+</section>
+
+<!-- Rekod -->
+<section class="card no-print">
+<div class="row" style="justify-content:space-between;align-items:center">
+<strong>Rekod Tersimpan</strong>
+<div class="row">
+<button id="btnSave" class="primary">Simpan Rekod</button>
+<button id="btnList" class="ghost">Lihat Rekod</button>
+<button id="btnClear" class="ghost">Kosongkan Semua Rekod</button>
+</div>
+</div>
+<div id="recWrap" class="details hidden">
+<table id="recTbl">
+<thead><tr><th>Tarikh</th><th>Mod</th><th>%</th><th>Tahap</th><th>Guru</th><th>Sekolah</th><th>Aksi</th></tr></thead>
+<tbody></tbody>
+</table>
+</div>
+</section>
+</div>
+
+<script>
+(() => {
+const KEY_REC = "ispp_kbat_v334_records";
+let CSV_ROWS = []; // baris CSV
+let HEADS = []; // tajuk lajur asal
+let MAP = {}; // peta lajur -> field
+let MODE = "GURU"; // default
+
+// ===== util =====
+const $ = s => document.querySelector(s);
+const el = (tag, attrs={}, html="") => {
+const x=document.createElement(tag);
+Object.entries(attrs).forEach(([k,v])=>x.setAttribute(k,v));
+if(html!==undefined) x.innerHTML=html;
+return x;
+};
+const uniq = arr => [...new Set(arr)];
+const toInt = v => {
+if(v==null) return 0;
+const s=(String(v).replace(/[^\d\-\.]/g,""));
+const n=parseFloat(s); return isNaN(n)?0:n;
+};
+const today = () => new Date().toISOString().slice(0,10);
+
+// ===== CSV parser (robust) =====
+function parseCSV(text){
+// normalise \r\n literals that were double-escaped
+text = text.replace(/\\r\\n/g, "\r\n");
+// detect delimiter: ; if more than ,
+const first = (text.split(/\r?\n/)[0]||"");
+const delim = ((first.match(/;/g)||[]).length > (first.match(/,/g)||[]).length) ? ';' : ',';
+const lines = text.split(/\r?\n/).filter(l=>l.trim().length);
+if(!lines.length) return {heads:[],rows:[]};
+const heads = splitRow(lines[0],delim).map(h=>h.trim());
+const rows = [];
+for(let i=1;i<lines.length;i++){
+const cells = splitRow(lines[i],delim);
+if(cells.length===1 && !cells[0].trim()) continue;
+const o={}; heads.forEach((h,j)=>o[h]= (cells[j]??"").trim());
+rows.push(o);
+}
+return {heads,rows};
+}
+function splitRow(line,delim){
+const out=[]; let cur="",q=false;
+for(let i=0;i<line.length;i++){
+const ch=line[i];
+if(ch=='"'){ if(q && line[i+1]=='"'){cur+='"'; i++;} else q=!q; }
+else if(ch===delim && !q){ out.push(cur); cur=""; }
+else cur+=ch;
+}
+out.push(cur); return out;
+}
+
+// ===== Auto map headers =====
+function autoMap(heads){
+const norm = s => s.toLowerCase();
+const find = (...keys) => heads.find(h => keys.some(k => norm(h).includes(k))) || "";
+const map = {
+teacher: find("guru","teacher","dicerap"),
+school: find("sekolah","school"),
+class: find("kelas","tahun","tingkatan","class","form"),
+date: find("tarikh","date"),
+mode: find("mod","mode"),
+email: find("emel guru","email guru","guru_emel","teacher email"),
+phone: find("no tel guru","phone","telefon"),
+code: find("kod sekolah","school code"),
+jenis: find("jenis sekolah","school type"),
+gred: find("gred sekolah","school grade"),
+lokasi: find("lokasi","bandar","luar bandar","pedalaman"),
+ppd: find("ppd"),
+subject: find("mata pelajaran","subjek","subject"),
+topic: find("tajuk","topik","topic"),
+year: find("tahun/tingkatan","tingkatan","tahun"),
+male: find("bil murid (l)","lelaki","male"),
+female: find("bil murid (p)","perempuan","female"),
+time: find("masa","masa pdp","time")
+};
+
+// domain / item (try domain totals first; otherwise items)
+map.d1 = find("d1","perancangan");
+map.d2 = find("d2","pelaksanaan");
+map.d3 = find("d3","refleksi");
+
+// item fallbacks (arrays)
+map.items = {};
+const itemHeads = heads.filter(h => /(^|\s)(1\.[1-9]|2\.[1-9]|3\.[1-9])/.test(norm(h)));
+if(itemHeads.length){
+map.items["1"] = itemHeads.filter(h => norm(h).startsWith("1."));
+map.items["2"] = itemHeads.filter(h => norm(h).startsWith("2."));
+map.items["3"] = itemHeads.filter(h => norm(h).startsWith("3."));
+}
+return map;
+}
+
+// build manual mapping UI
+function buildMapper(heads, map){
+const mk = (id,label)=> {
+const sel = el("select",{id:`map_${id}`});
+sel.appendChild(el("option",{value:""},"— Tiada / Abaikan —"));
+heads.forEach(h=>sel.appendChild(el("option",{value:h},h)));
+if(map[id]) sel.value = map[id];
+return el("label",{},`${label}${sel.outerHTML}`);
+};
+const basic = $("#mapBasic"); basic.innerHTML="";
+["teacher","school","class","mode","date","email","phone","code","jenis","gred","lokasi","ppd","subject","topic","year","male","female","time"].forEach(k=>{
+basic.appendChild(mk(k, k.toUpperCase()));
+});
+const dom = $("#mapDomain"); dom.innerHTML="";
+["d1","d2","d3"].forEach(k=>dom.appendChild(mk(k, `Skor ${k.toUpperCase()} (jika ada lajur jumlah)`)));
+}
+
+// ===== state & compute =====
+function modeMax(mod){
+return (mod==="MURID") ? {d1:15,d2:35,d3:20,sum:70} : {d1:15,d2:25,d3:10,sum:50};
+}
+function levelBadge(pct){
+if(pct>=81) return {cls:"good",txt:"Cemerlang"};
+if(pct>=61) return {cls:"ok",txt:"Baik"};
+if(pct>=51) return {cls:"warn",txt:"Sederhana"};
+if(pct>=41) return {cls:"warn",txt:"Minimum"};
+return {cls:"bad",txt:"Tidak memenuhi minimum"};
+}
+function fillKPI(sum,max,teacher,school){
+$("#kJumlah").textContent = sum;
+$("#kMaks").textContent = max.sum;
+const pct = Math.round((sum/(max.sum||1))*100);
+$("#kPeratus").textContent = pct+"%";
+const b=levelBadge(pct); const bd=$("#kBadge");
+bd.textContent = b.txt; bd.className = "badge "+b.cls;
+$("#kMod").textContent = "Mod: "+MODE;
+$("#kGuru").textContent = teacher||"—";
+$("#kSek").textContent = school||"—";
+// domain table
+const doms = computeDomains(currentRow());
+const dm = modeMax(MODE);
+$("#d1s").textContent = doms.d1; $("#d1m").textContent = dm.d1; $("#d1p").textContent = Math.round(doms.d1/dm.d1*100||0)+"%";
+$("#d2s").textContent = doms.d2; $("#d2m").textContent = dm.d2; $("#d2p").textContent = Math.round(doms.d2/dm.d2*100||0)+"%";
+$("#d3s").textContent = doms.d3; $("#d3m").textContent = dm.d3; $("#d3p").textContent = Math.round(doms.d3/dm.d3*100||0)+"%";
+$("#sumS").textContent = doms.sum; $("#sumM").textContent = dm.sum; $("#sumP").textContent = Math.round((doms.sum/dm.sum)*100||0)+"%";
+autoFG(doms, pct); // auto rumusan
+}
+
+function computeDomains(row){
+const dm = modeMax(MODE);
+if(!row) return {d1:0,d2:0,d3:0,sum:0};
+// prefer domain totals if available
+let d1 = MAP.d1 ? toInt(row[MAP.d1]) : 0;
+let d2 = MAP.d2 ? toInt(row[MAP.d2]) : 0;
+let d3 = MAP.d3 ? toInt(row[MAP.d3]) : 0;
+// otherwise sum items (if mapped)
+if((!d1||!d2||!d3) && MAP.items){
+if(!d1 && MAP.items["1"]) d1 = MAP.items["1"].reduce((a,h)=>a+toInt(row[h]),0);
+if(!d2 && MAP.items["2"]) d2 = MAP.items["2"].reduce((a,h)=>a+toInt(row[h]),0);
+if(!d3 && MAP.items["3"]) d3 = MAP.items["3"].reduce((a,h)=>a+toInt(row[h]),0);
+}
+// clamp to maxima
+d1=Math.min(d1,dm.d1); d2=Math.min(d2,dm.d2); d3=Math.min(d3,dm.d3);
+return {d1,d2,d3,sum:(d1+d2+d3)};
+}
+
+// current selection row
+function currentRow(){
+const name = $("#C_guru").value || $("#guruSel").value;
+if(!name) return null;
+// pilih rekod terakhir untuk guru ini
+const rows = CSV_ROWS.filter(r => (MAP.teacher && (r[MAP.teacher]||"").toLowerCase()===name.toLowerCase()));
+if(!rows.length) return null;
+return rows[rows.length-1];
+}
+
+// auto fill A–D from row
+function fillAD(row){
+if(!row) return;
+const get = key => MAP[key] ? (row[MAP[key]]||"") : "";
+// sekolah
+$("#B_sekolah").value = get("school") || $("#B_sekolah").value;
+$("#C_guru").value = get("teacher") || $("#C_guru").value;
+$("#D_tahun").value = get("class") || $("#D_tahun").value;
+$("#A_tarikh").value = get("date") || $("#A_tarikh").value || today();
+$("#C_emel").value = get("email");
+$("#C_tel").value = get("phone");
+$("#B_kod").value = get("code");
+$("#B_jenis").value = get("jenis");
+$("#B_gred").value = get("gred");
+$("#B_lokasi").value = get("lokasi");
+$("#B_ppd").value = get("ppd");
+$("#D_subjek").value = get("subject");
+$("#D_tajuk").value = get("topic");
+$("#D_ml").value = get("male") || 0;
+$("#D_mp").value = get("female") || 0;
+$("#D_masa").value = get("time");
+}
+
+// auto F & G
+function autoFG(dom, pct){
+// F1
+const txtLevel = levelBadge(pct).txt.toLowerCase();
+const d1p = Math.round(dom.d1 / modeMax(MODE).d1 * 100 || 0);
+const d2p = Math.round(dom.d2 / modeMax(MODE).d2 * 100 || 0);
+const d3p = Math.round(dom.d3 / modeMax(MODE).d3 * 100 || 0);
+
+$("#F1").value = `Guru menilai PdP KBAT pada tahap ${txtLevel} (${pct}%). Domain: Perancangan ${d1p}%, Pelaksanaan ${d2p}%, Refleksi ${d3p}%.`;
+$("#F2").value = `Penambahbaikan disaran: pemerkasaan evidens & pentaksiran autentik; pengayaan/pemulihan; semakan susulan dalam tempoh 2–4 minggu; perkongsian amalan di ${$("#B_sekolah").value||"sekolah"}.`;
+const namaGuru = $("#C_guru").value || $("#kGuru").textContent || "guru";
+$("#G_rumusan").value = `Pencerapan terhadap ${namaGuru} di ${$("#B_sekolah").value||"sekolah"} menunjukkan pencapaian ${txtLevel} (${pct}%). Fokus penambahbaikan tertumpu pada pemerkasaan elemen KBAT dan pengurusan evidens.`;
+$("#G_tarikh").value = $("#G_tarikh").value || today();
+}
+
+// ===== Events =====
+$("#csvFile").addEventListener("change", e=>{
+const f=e.target.files[0]; if(!f) return;
+const r=new FileReader();
+r.onload=()=>{
+try{
+const {heads,rows}=parseCSV(String(r.result||""));
+HEADS=heads; CSV_ROWS=rows;
+MAP = autoMap(heads);
+buildMapper(heads,MAP);
+// build dropdown guru
+const gcol = MAP.teacher || heads[0];
+const list = uniq(rows.map(x=>x[gcol]).filter(Boolean)).sort((a,b)=>a.localeCompare(b));
+const gSel = $("#guruSel"); const gForm = $("#C_guru");
+gSel.innerHTML = ""; gForm.innerHTML="";
+[gSel,gForm].forEach(sel=>{
+sel.appendChild(el("option",{value:""},"— pilih guru —"));
+list.forEach(n=>sel.appendChild(el("option",{value:n},n)));
+});
+$("#importInfo").textContent = `Import siap: ${f.name} · ${rows.length} rekod.`;
+// cuba auto isi maklumat sekolah umum jika ada di baris pertama
+if(rows.length){ fillAD(rows[0]); }
+}catch(err){ alert("Ralat import CSV. Pastikan format eksport v3.2."); }
+};
+r.readAsText(f,'utf-8');
+});
+
+$("#modeSel").addEventListener("change", ()=>{
+MODE = $("#modeSel").value;
+// update KPI + domain maks
+const dm=modeMax(MODE); fillKPI(computeDomains(currentRow()).sum, dm, $("#C_guru").value, $("#B_sekolah").value);
+});
+
+$("#guruSel").addEventListener("change", e=>{
+$("#C_guru").value = e.target.value || "";
+const row = currentRow(); fillAD(row);
+const dm=modeMax(MODE); fillKPI(computeDomains(row).sum, dm, $("#C_guru").value, $("#B_sekolah").value);
+});
+$("#C_guru").addEventListener("change", ()=>{
+$("#guruSel").value = $("#C_guru").value || "";
+const row = currentRow(); fillAD(row);
+const dm=modeMax(MODE); fillKPI(computeDomains(row).sum, dm, $("#C_guru").value, $("#B_sekolah").value);
+});
+
+$("#btnUseMap").addEventListener("click", ()=>{
+// tarik nilai manual
+const ids=["teacher","school","class","mode","date","email","phone","code","jenis","gred","lokasi","ppd","subject","topic","year","male","female","time","d1","d2","d3"];
+ids.forEach(id=>{ const v=$("#map_"+id)?.value; if(v!=null) MAP[id]=v; });
+// item mapping manual (opsyen: guna tajuk bermula 1.,2.,3.)
+MAP.items = {"1":HEADS.filter(h=>/^1\./.test(h)),"2":HEADS.filter(h=>/^2\./.test(h)),"3":HEADS.filter(h=>/^3\./.test(h))};
+alert("Pemetaan digunakan.");
+const row=currentRow(); fillAD(row);
+const dm=modeMax(MODE); fillKPI(computeDomains(row).sum, dm, $("#C_guru").value, $("#B_sekolah").value);
+});
+
+$("#btnPrint").addEventListener("click", ()=>window.print());
+
+// ===== Rekod (localStorage) =====
+const loadRec = () => { try{return JSON.parse(localStorage.getItem(KEY_REC)||"[]");}catch{ return []; } };
+const saveRec = arr => localStorage.setItem(KEY_REC, JSON.stringify(arr));
+const renderRec = ()=>{
+const body=$("#recTbl tbody"); body.innerHTML="";
+loadRec().forEach((r,i)=>{
+const tr=el("tr"); tr.innerHTML=`
+<td>${r.tarikh||""}</td>
+<td>${r.mod||""}</td>
+<td>${r.peratus||0}%</td>
+<td>${r.tahap||""}</td>
+<td>${r.guru||""}</td>
+<td>${r.sekolah||""}</td>
+<td>
+<button data-i="${i}" class="ghost load">Muat</button>
+<button data-i="${i}" class="ghost del">Padam</button>
+</td>`;
+body.appendChild(tr);
+});
+$("#recWrap").classList.toggle("hidden", body.children.length===0);
+};
+$("#btnList").onclick = renderRec;
+$("#btnClear").onclick = ()=>{ if(confirm("Padam semua rekod tersimpan?")){ saveRec([]); renderRec(); } };
+$("#recTbl").addEventListener("click", e=>{
+if(e.target.classList.contains("del")){
+const i=+e.target.dataset.i; const arr=loadRec(); arr.splice(i,1); saveRec(arr); renderRec();
+}else if(e.target.classList.contains("load")){
+const i=+e.target.dataset.i; const r=loadRec()[i]; if(!r) return;
+// isi semula medan asas
+$("#B_sekolah").value=r.sekolah||""; $("#C_guru").value=r.guru||""; $("#guruSel").value=r.guru||"";
+$("#A_tarikh").value=r.tarikh||today(); $("#modeSel").value=r.mod||"GURU"; MODE=$("#modeSel").value;
+const dm=modeMax(MODE); fillKPI(r.jumlah||0, dm, r.guru, r.sekolah);
+$("#F1").value=r.f1||""; $("#F2").value=r.f2||""; $("#G_rumusan").value=r.gr||""; $("#G_tarikh").value=r.gtarikh||today(); $("#G_ttd").value=r.gttd||"";
+}
+});
+$("#btnSave").onclick = ()=>{
+const dm=modeMax(MODE); const dom=computeDomains(currentRow());
+const pct=Math.round(dom.sum/dm.sum*100||0); const lvl=levelBadge(pct).txt;
+const rec = {
+tarikh: $("#A_tarikh").value||today(),
+mod: MODE, peratus:pct, tahap:lvl, guru:$("#C_guru").value||$("#guruSel").value||"",
+sekolah: $("#B_sekolah").value||"", jumlah:dom.sum,
+f1:$("#F1").value, f2:$("#F2").value, gr:$("#G_rumusan").value, gtarikh:$("#G_tarikh").value, gttd:$("#G_ttd").value
+};
+const arr=loadRec(); arr.push(rec); saveRec(arr); renderRec(); alert("Rekod disimpan.");
+};
+
+$("#btnExport").onclick = ()=>{
+const arr=loadRec(); if(!arr.length) return alert("Tiada rekod untuk eksport.");
+const heads = ["tarikh","mod","peratus","tahap","jumlah","guru","sekolah","F1","F2","rumusan","ttd","tarikh_rumusan"];
+const csv = [heads.join(",")].concat(arr.map(r=>[
+r.tarikh,r.mod,r.peratus,r.tahap,r.jumlah,r.guru,r.sekolah,
+q(r.f1),q(r.f2),q(r.gr),q(r.gttd),r.gtarikh
+].join(","))).join("\n");
+download(csv,"ispp-kbat-ringkasan.csv","text/csv;charset=utf-8");
+};
+
+function q(s){ s=s||""; return /[",\n]/.test(s)?('"'+s.replace(/"/g,'""')+'"'):s; }
+function download(content,filename,type){
+const a=document.createElement("a");
+a.href=URL.createObjectURL(new Blob([content],{type:type||"text/plain"}));
+a.download=filename; a.click();
+}
+
+// init
+$("#A_tarikh").value = today();
+$("#G_tarikh").value = today();
+MODE = $("#modeSel").value;
+})();
+</script>
+</body>
+</html>
